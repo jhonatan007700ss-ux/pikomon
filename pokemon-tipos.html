@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fraquezas e Vantagens Pokémon</title>
+<style>
+  :root {
+    --bg: #11141c;
+    --card: #1a1f2b;
+    --borda: #2a3142;
+    --texto: #e8ecf4;
+    --suave: #8f9ab0;
+    --destaque: #ffcb05;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px 48px;
+    background: var(--bg);
+    color: var(--texto);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.4;
+  }
+  .container { max-width: 860px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 1.6rem; }
+  .sub { margin: 0 0 20px; color: var(--suave); }
+  .painel {
+    background: var(--card);
+    border: 1px solid var(--borda);
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .painel h2 { margin: 0 0 12px; font-size: 1.05rem; }
+  .grade {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 8px;
+  }
+  .tipo {
+    border: 3px solid transparent;
+    border-radius: 10px;
+    padding: 10px 6px;
+    font-size: .95rem;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0,0,0,.55);
+    cursor: pointer;
+    transition: transform .08s, opacity .15s, border-color .15s;
+    font-family: inherit;
+  }
+  .tipo:hover { transform: translateY(-1px); }
+  .tipo.apagado { opacity: .45; }
+  .tipo.ativo { opacity: 1; border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.25); }
+  .linha-selecao {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    margin-top: 14px; min-height: 36px;
+  }
+  .selecionados { display: flex; gap: 8px; flex-wrap: wrap; }
+  .dica { color: var(--suave); font-size: .9rem; }
+  .limpar {
+    margin-left: auto;
+    background: transparent; color: var(--suave);
+    border: 1px solid var(--borda); border-radius: 8px;
+    padding: 6px 12px; cursor: pointer; font-family: inherit;
+  }
+  .limpar:hover { color: var(--texto); border-color: var(--suave); }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 999px;
+    font-size: .88rem; font-weight: 700; color: #fff;
+    text-shadow: 0 1px 2px rgba(0,0,0,.55);
+  }
+  .chip small {
+    background: rgba(0,0,0,.28);
+    border-radius: 999px; padding: 1px 7px; font-size: .78rem;
+  }
+  .lista { display: flex; flex-wrap: wrap; gap: 8px; }
+  .vazio { color: var(--suave); font-style: italic; }
+  .grupo { margin-bottom: 14px; }
+  .grupo:last-child { margin-bottom: 0; }
+  .grupo h3 { margin: 0 0 8px; font-size: .95rem; color: var(--suave); font-weight: 600; }
+  .grupo h3 b { color: var(--texto); }
+  .resultados { display: none; }
+  .resultados.visivel { display: block; }
+  @media (min-width: 700px) {
+    .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .duas .painel { margin-bottom: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Fraquezas e Vantagens Pokémon</h1>
+  <p class="sub">Escolha até 2 tipos e veja o que causa dano extra, o que resiste e o que não afeta.</p>
+
+  <div class="painel">
+    <h2>1. Selecione o tipo do Pokémon (máx. 2)</h2>
+    <div class="grade" id="grade"></div>
+    <div class="linha-selecao">
+      <div class="selecionados" id="selecionados"></div>
+      <span class="dica" id="dica">Nenhum tipo selecionado.</span>
+      <button class="limpar" id="limpar" type="button">Limpar</button>
+    </div>
+  </div>
+
+  <div class="resultados" id="resultados">
+    <div class="duas">
+      <div class="painel">
+        <h2>🛡️ Quando ele leva dano</h2>
+        <div id="defesa"></div>
+      </div>
+      <div class="painel">
+        <h2>⚔️ Quando ele ataca (golpes do próprio tipo)</h2>
+        <div id="ataque"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const TIPOS = {
+  normal:   { nome: 'Normal',   cor: '#A8A77A' },
+  fogo:     { nome: 'Fogo',     cor: '#EE8130' },
+  agua:     { nome: 'Água',     cor: '#6390F0' },
+  eletrico: { nome: 'Elétrico', cor: '#D9AE0B' },
+  planta:   { nome: 'Planta',   cor: '#7AC74C' },
+  gelo:     { nome: 'Gelo',     cor: '#6DBFBB' },
+  lutador:  { nome: 'Lutador',  cor: '#C22E28' },
+  veneno:   { nome: 'Veneno',   cor: '#A33EA1' },
+  terra:    { nome: 'Terra',    cor: '#C9A23F' },
+  voador:   { nome: 'Voador',   cor: '#A98FF3' },
+  psiquico: { nome: 'Psíquico', cor: '#F95587' },
+  inseto:   { nome: 'Inseto',   cor: '#A6B91A' },
+  pedra:    { nome: 'Pedra',    cor: '#B6A136' },
+  fantasma: { nome: 'Fantasma', cor: '#735797' },
+  dragao:   { nome: 'Dragão',   cor: '#6F35FC' },
+  sombrio:  { nome: 'Sombrio',  cor: '#705746' },
+  aco:      { nome: 'Aço',      cor: '#8E8EAA' },
+  fada:     { nome: 'Fada',     cor: '#D685AD' }
+};
+
+// Tabela de efetividade (a partir da 6ª geração): tipo que ataca -> o que acerta
+// se = super efetivo (x2), nve = pouco efetivo (x0.5), nada = não afeta (x0)
+const ATAQUE = {
+  normal:   { nve: ['pedra','aco'], nada: ['fantasma'] },
+  fogo:     { se: ['planta','gelo','inseto','aco'], nve: ['fogo','agua','pedra','dragao'] },
+  agua:     { se: ['fogo','terra','pedra'], nve: ['agua','planta','dragao'] },
+  eletrico: { se: ['agua','voador'], nve: ['eletrico','planta','dragao'], nada: ['terra'] },
+  planta:   { se: ['agua','terra','pedra'], nve: ['fogo','planta','veneno','voador','inseto','dragao','aco'] },
+  gelo:     { se: ['planta','terra','voador','dragao'], nve: ['fogo','agua','gelo','aco'] },
+  lutador:  { se: ['normal','gelo','pedra','sombrio','aco'], nve: ['veneno','voador','psiquico','inseto','fada'], nada: ['fantasma'] },
+  veneno:   { se: ['planta','fada'], nve: ['veneno','terra','pedra','fantasma'], nada: ['aco'] },
+  terra:    { se: ['fogo','eletrico','veneno','pedra','aco'], nve: ['planta','inseto'], nada: ['voador'] },
+  voador:   { se: ['planta','lutador','inseto'], nve: ['eletrico','pedra','aco'] },
+  psiquico: { se: ['lutador','veneno'], nve: ['psiquico','aco'], nada: ['sombrio'] },
+  inseto:   { se: ['planta','psiquico','sombrio'], nve: ['fogo','lutador','veneno','voador','fantasma','aco','fada'] },
+  pedra:    { se: ['fogo','gelo','voador','inseto'], nve: ['lutador','terra','aco'] },
+  fantasma: { se: ['psiquico','fantasma'], nve: ['sombrio'], nada: ['normal'] },
+  dragao:   { se: ['dragao'], nve: ['aco'], nada: ['fada'] },
+  sombrio:  { se: ['psiquico','fantasma'], nve: ['lutador','sombrio','fada'] },
+  aco:      { se: ['gelo','pedra','fada'], nve: ['fogo','agua','eletrico','aco'] },
+  fada:     { se: ['lutador','dragao','sombrio'], nve: ['fogo','veneno','aco'] }
+};
+
+const CHAVES = Object.keys(TIPOS);
+let selecionados = [];
+
+function mult(atacante, defensor) {
+  const a = ATAQUE[atacante];
+  if (a.nada && a.nada.includes(defensor)) return 0;
+  if (a.se && a.se.includes(defensor)) return 2;
+  if (a.nve && a.nve.includes(defensor)) return 0.5;
+  return 1;
+}
+
+function chip(chave, rotulo) {
+  const t = TIPOS[chave];
+  const extra = rotulo ? `<small>${rotulo}</small>` : '';
+  return `<span class="chip" style="background:${t.cor}">${t.nome}${extra}</span>`;
+}
+
+function listaOuVazio(itens) {
+  return itens.length
+    ? `<div class="lista">${itens.join('')}</div>`
+    : `<div class="vazio">Nenhum</div>`;
+}
+
+function renderGrade() {
+  const grade = document.getElementById('grade');
+  grade.innerHTML = '';
+  CHAVES.forEach(chave => {
+    const t = TIPOS[chave];
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tipo';
+    b.textContent = t.nome;
+    b.style.background = t.cor;
+    b.dataset.tipo = chave;
+    b.addEventListener('click', () => alternar(chave));
+    grade.appendChild(b);
+  });
+}
+
+function alternar(chave) {
+  const i = selecionados.indexOf(chave);
+  if (i >= 0) {
+    selecionados.splice(i, 1);
+  } else {
+    if (selecionados.length === 2) selecionados.shift(); // substitui o mais antigo
+    selecionados.push(chave);
+  }
+  atualizar();
+}
+
+function atualizar() {
+  // estado dos botões
+  document.querySelectorAll('.tipo').forEach(b => {
+    const ativo = selecionados.includes(b.dataset.tipo);
+    b.classList.toggle('ativo', ativo);
+    b.classList.toggle('apagado', selecionados.length > 0 && !ativo);
+  });
+
+  // selecionados
+  document.getElementById('selecionados').innerHTML =
+    selecionados.map(c => chip(c)).join('');
+  const dica = document.getElementById('dica');
+  dica.textContent = selecionados.length === 0
+    ? 'Nenhum tipo selecionado.'
+    : selecionados.length === 1
+      ? 'Você pode escolher um segundo tipo.'
+      : '';
+  dica.style.display = dica.textContent ? '' : 'none';
+
+  const res = document.getElementById('resultados');
+  if (selecionados.length === 0) {
+    res.classList.remove('visivel');
+    return;
+  }
+  res.classList.add('visivel');
+
+  // DEFESA: multiplicador de cada tipo atacante contra o Pokémon
+  const g = { 4: [], 2: [], 0.5: [], 0.25: [], 0: [] };
+  CHAVES.forEach(atq => {
+    const m = selecionados.reduce((acc, def) => acc * mult(atq, def), 1);
+    if (g[m] !== undefined) g[m].push(atq);
+  });
+
+  const bloco = (titulo, chaves, rotulo) =>
+    `<div class="grupo"><h3>${titulo}</h3>${listaOuVazio(chaves.map(c => chip(c, rotulo)))}</div>`;
+
+  document.getElementById('defesa').innerHTML =
+    bloco('<b>Fraquezas</b> · dano ×4', g[4], '×4') +
+    bloco('<b>Fraquezas</b> · dano ×2', g[2], '×2') +
+    bloco('<b>Resistências</b> · dano ×½', g[0.5], '×½') +
+    bloco('<b>Resistências</b> · dano ×¼', g[0.25], '×¼') +
+    bloco('<b>Imunidades</b> · dano ×0', g[0], '×0');
+
+  // ATAQUE: o que os golpes dos tipos dele acertam em dobro / pouco / nada
+  const superEf = new Set();
+  selecionados.forEach(t => CHAVES.forEach(d => { if (mult(t, d) === 2) superEf.add(d); }));
+
+  let html = `<div class="grupo"><h3><b>Super efetivo contra</b> (dano ×2)</h3>${
+    listaOuVazio([...superEf].map(c => chip(c)))
+  }</div>`;
+
+  selecionados.forEach(t => {
+    const nve = CHAVES.filter(d => mult(t, d) === 0.5);
+    const nada = CHAVES.filter(d => mult(t, d) === 0);
+    html += `<div class="grupo"><h3>Golpes de <b>${TIPOS[t].nome}</b> · pouco efetivos (×½)</h3>${
+      listaOuVazio(nve.map(c => chip(c)))
+    }</div>`;
+    if (nada.length) {
+      html += `<div class="grupo"><h3>Golpes de <b>${TIPOS[t].nome}</b> · não afetam (×0)</h3>${
+        listaOuVazio(nada.map(c => chip(c)))
+      }</div>`;
+    }
+  });
+
+  document.getElementById('ataque').innerHTML = html;
+}
+
+document.getElementById('limpar').addEventListener('click', () => {
+  selecionados = [];
+  atualizar();
+});
+
+renderGrade();
+atualizar();
+</script>
+</body>
+</html>
